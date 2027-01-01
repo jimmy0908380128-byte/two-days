@@ -1,5 +1,5 @@
 // 離線可以打開、有新版自動更新、收手機通知。改了程式就把 V 加 1。
-const V = 'td-6';
+const V = 'td-7';
 const FILES = ['./', 'index.html', 'app.js', 'cloud.js', 'repeat.js', 'config.js', 'manifest.json', 'lib/firebase-app.js', 'lib/firebase-firestore.js',
   'eat/index.html', 'eat/app.js', 'eat/store.js', 'eat/hours.js', 'eat/google.js', 'eat/style.css',
   'pet/index.html', 'pet/art.js', 'pet/wear.js', 'pet/app.js', 'trip/index.html', 'trip/trip.js', 'icons/pd-192.png', 'icons/pd-180.png', 'icons/pd-512.png'];
