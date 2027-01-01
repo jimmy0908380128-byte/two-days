@@ -1,8 +1,8 @@
 // 離線可以打開、有新版自動更新、收手機通知。改了程式就把 V 加 1。
-const V = 'td-2';
+const V = 'td-3';
 const FILES = ['./', 'index.html', 'app.js', 'cloud.js', 'config.js', 'manifest.json', 'lib/firebase-app.js', 'lib/firebase-firestore.js',
   'eat/index.html', 'eat/app.js', 'eat/store.js', 'eat/hours.js', 'eat/google.js', 'eat/style.css',
-  'pet/index.html', 'pet/art.js', 'pet/wear.js', 'pet/app.js', 'trip/index.html', 'trip/trip.js', 'icons/icon-192.png', 'icons/icon-180.png', 'icons/icon-512.png'];
+  'pet/index.html', 'pet/art.js', 'pet/wear.js', 'pet/app.js', 'trip/index.html', 'trip/trip.js', 'icons/pd-192.png', 'icons/pd-180.png', 'icons/pd-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 // 同一個網域還有別的 App，只清自己的快取
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('td-') && x != V && x != 'td-font').map(x => caches.delete(x)))).then(() => self.clients.claim())));
@@ -24,7 +24,7 @@ self.addEventListener('fetch', e => {
 });
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json(); } catch {}
-  e.waitUntil(self.registration.showNotification(d.title || '兩人小日子', { body: d.body || '有新的動態', icon: 'icons/icon-192.png', badge: 'icons/badge.png', tag: d.tag, lang: 'zh-Hant' }));
+  e.waitUntil(self.registration.showNotification(d.title || '豬狗不如', { body: d.body || '有新的動態', icon: 'icons/pd-192.png', badge: 'icons/badge.png', tag: d.tag, lang: 'zh-Hant' }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
