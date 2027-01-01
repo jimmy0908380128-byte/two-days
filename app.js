@@ -1,6 +1,7 @@
 // 豬狗不如：首頁、帳本、行程、旅遊、小窩。吃什麼、我家那隻、宜蘭在各自的資料夾，資料都走 cloud.js。
 import { connect, asDb } from './cloud.js';
 import { expand, hits, addDays, span } from './repeat.js';
+import { QS } from './questions.js';
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const P={j:'我',n:'對方',b:'一起'},S={j:'我',n:'你',b:'倆'};
 const short=n=>/^[\x00-\x7f]/.test(n)?n[0].toUpperCase():n.at(-1);
@@ -16,7 +17,8 @@ const SP={half:'平分',other:'幫對方付',treat:'請客',own:'自己的'};
 const WC=['去哪裡','吃什麼','看什麼','做什麼'];
 const NS=[['note','便利貼'],['todo','新的待辦'],['ev','新的行程和考試'],['ex','分帳和存錢'],['post','分享和照片'],['wish','願望清單'],['ask','每日一問'],['pet','我家那隻撒嬌和紙條'],['due','到期和行程提醒']];
 const EMB={eat:'今天吃什麼',pet:'我家那隻',trip:'宜蘭四天'};
-const QS=['今天最想跟對方說的一句話是什麼？','最近一次因為對方偷笑是什麼時候？','如果明天突然放假，想一起做什麼？','第一次見面時，對對方的印象是什麼？','對方做過最讓你安心的一件事？','最想和對方再吃一次的是哪一餐？','今天有什麼小事讓你開心？','覺得對方最可愛的習慣是什麼？','想和對方一起學會什麼？','最近有什麼事需要對方幫忙？','如果可以一起住在任何地方一個月，選哪裡？','哪一首歌會讓你想到對方？','對方哪一張照片你最喜歡？','今天最累的時刻是什麼？','你們之間最好笑的一次誤會？','下次約會想讓對方穿什麼？','小時候最想讓對方看到的自己是什麼樣子？','今年想一起完成的一件事？','對方煮什麼你都會吃光？','最近想謝謝對方什麼？','如果交換身分一天，第一件事做什麼？'];
+// 題庫在 questions.js，一天一題不重複；1/3 以前的題目已經存在紀錄裡
+const ask1=d=>{const n=Math.round((D(d)-D('2027-01-03'))/864e5);return n<0?'最近有什麼事需要對方幫忙？':QS[n%QS.length]};
 /* ---------- 資料與同步 ----------
    s 是畫面用的資料。save() 會把和上次不一樣的欄位送上雲端；雲端有變化時再放回 s。 */
 const KS=['ex','ev','tt','no','to','po','sg','dp','wi','xm','qa','nb'],LS={get(k){try{return JSON.parse(localStorage.getItem('td:'+k))}catch{return null}},set(k,v){try{v==null?localStorage.removeItem('td:'+k):localStorage.setItem('td:'+k,JSON.stringify(v))}catch{}}};
@@ -131,7 +133,7 @@ return `<div class="pad"><button class="back" data-a="go" data-v="travel">◀ �
 ${s.sg.filter(g=>g.r==e.id).map(goal).join('')}<section><h2 style="margin-bottom:8px">照片</h2>${ph.length?alb(ph):'<p class="dim">旅行那幾天分享的照片會自動收到這裡。</p>'}</section></div>`},
 nest(){const q=s.qa.find(a=>a.d==today()),td=s.to.filter(t=>!t.k&&t.w!=ot()).length;return `<div class="pad"><h1>小窩</h1><div class="tiles"><button class="tile petb" data-a="emb" data-v="pet">我家那隻<small>餵牠、摸牠、幫牠洗澡</small><svg viewBox="0 0 160 126" aria-hidden="true"><ellipse cx="82" cy="122" rx="74" ry="16" fill="#9fc9a2"/><path d="M50 40q-10-34 6-36 14 4 12 34zM112 40q10-34-6-36-14 4-12 34z" fill="#5a3427"/><path d="M54 122q-2-44 27-44t27 44z" fill="#ff7d61"/><circle cx="81" cy="58" r="33" fill="#f7c9a4"/><path d="M46 62q-4-42 35-42t35 42q-8-22-24-26-20 18-46 26z" fill="#5a3427"/><circle cx="69" cy="62" r="4" fill="#1f2147"/><circle cx="95" cy="62" r="4" fill="#1f2147"/><path d="M76 72q6 6 12 0" fill="none" stroke="#1f2147" stroke-width="3" stroke-linecap="round"/><circle cx="60" cy="72" r="5" fill="#ff7d61" opacity=".5"/><circle cx="103" cy="72" r="5" fill="#ff7d61" opacity=".5"/></svg></button>
 ${[['eat','b','今天吃什麼','直接選，或轉盤抽'],['ask','n','每日一問',q&&q[s.me]?'今天答過了':'今天還沒回答'],['wish','j','願望清單',s.wi.filter(w=>!w.k).length+' 個還沒實現'],['album','b','回憶相簿',shots().length+' 張照片'],['note','n','便利貼',s.no.length+' 張'],['todo','j','待辦',td+' 件跟你有關'],['share','s','分享','照片、連結、碎念'],['bell','s','通知',unread().length+' 則未讀']].map(t=>`<button class="tile ${t[1]}" data-a="${t[0]=='eat'?'emb':'go'}" data-v="${t[0]}">${ico(t[0])}<span>${t[2]}<small>${t[3]}</small></span></button>`).join('')}</div><button class="btn" data-a="go" data-v="set">設定</button></div>`},
-ask(){const t=today(),a=s.qa.find(x=>x.d==t)||{},q=a.q||QS[Math.round(D(t)/864e5)%QS.length],o=ot(),both=a.j&&a.n,old=s.qa.filter(x=>x.d<t&&(x.j||x.n)).sort((a,b)=>a.d<b.d?1:-1),n=v.ql||30,me=s.me,two=s.qa.filter(x=>x.j&&x.n).length;let mo='';
+ask(){const t=today(),a=s.qa.find(x=>x.d==t)||{},q=a.q||ask1(t),o=ot(),both=a.j&&a.n,old=s.qa.filter(x=>x.d<t&&(x.j||x.n)).sort((a,b)=>a.d<b.d?1:-1),n=v.ql||30,me=s.me,two=s.qa.filter(x=>x.j&&x.n).length;let mo='';
  return `<div class="pad">${sub('每日一問')}<section class="big n"><p>${md(t)} 的問題</p><h2 style="font-size:28px;margin-top:6px">${q}</h2></section>${a[s.me]?`<section><p class="dim">你的回答</p><p class="r" style="font-size:21px;line-height:1.45;overflow-wrap:anywhere">${E(a[s.me])}</p></section>`:`<form id="qf" style="padding:0"><label><span>你的回答</span><textarea id="qt" rows="4" required></textarea></label><button class="btn">送出</button></form>`}<section class="big s"><p class="dim">${P[o]}的回答</p><p class="r" style="font-size:21px;line-height:1.45;overflow-wrap:anywhere">${both?E(a[o]):a[o]?'已經寫好了，你回答後才會打開。':'還沒回答。'}</p></section>${old.length?`<section><h2>回答紀錄</h2><p class="dim">${two?`你們一起答過 ${two} 天，`:''}每天的回答都會留在這裡</p>${old.slice(0,n).map(x=>{const m=x.d.slice(0,7),h=m==mo?'':`<h3 style="font-size:16px;font-weight:500;padding-top:20px">${+m.slice(0,4)} 年 ${+m.slice(5)} 月</h3>`;mo=m;
   const an=w=>`<div style="display:flex;gap:10px;padding-top:8px">${dot(w)}<p style="flex:1;min-width:0;white-space:pre-line;overflow-wrap:anywhere">${x[w]?w==me||x[me]?E(x[w]):'<span class="dim">已經寫好了，你補答後才會打開</span>':'<span class="dim">這天沒有回答</span>'}</p></div>`;
   return h+`<div class="row" style="display:block"><p class="dim">${md(x.d)}（${W[D(x.d).getDay()]}）</p><b>${E(x.q)}</b>${an('j')}${an('n')}${x[me]?'':v.qd==x.d?`<form id="qo" style="padding:10px 0 4px"><label><span>補上我的回答</span><textarea id="qot" rows="3" required></textarea></label><button class="btn">送出</button></form>`:`<button data-a="qd" data-v="${x.d}" style="text-decoration:underline;min-height:44px">補上我的回答</button>`}</div>`}).join('')}${old.length>n?'<button data-a="qmore" style="width:100%;text-decoration:underline;min-height:48px">看更早的</button>':''}</section>`:''}</div>`},
@@ -279,7 +281,7 @@ const forms={
  names(){const a=$('s-a').value.trim(),b=$('s-b').value.trim();if(!a||!b)return toast('兩個名字都要填');setNames({a,b});send(c=>c.merge('',{names:{a,b}}));draw();toast('名字改好了')},
  pushf(){const u=$('s-push').value.trim();if(u&&!/^https:\/\//.test(u))return toast('網址要以 https:// 開頭');s.app.push=u.replace(/\/$/,'');save();draw();toast(u?'存好了，兩支手機都會用這個':'已清除')},
  qo(){const x=$('qot').value.trim(),a=s.qa.find(q=>q.d==v.qd);if(!x||!a)return;a[s.me]=x;v.qd='';tell('ask',P[s.me]+'補答了 '+md(a.d)+' 的問題');save();document.activeElement.blur();draw();toast('已補上')},
- qf(){const x=$('qt').value.trim(),t=today();if(!x)return;let a=s.qa.find(q=>q.d==t);if(!a)s.qa.push(a={id:t,d:t,q:QS[Math.round(D(t)/864e5)%QS.length]});a[s.me]=x;tell('ask',P[s.me]+'回答了今天的問題');save();document.activeElement.blur();draw();toast('已送出')}};
+ qf(){const x=$('qt').value.trim(),t=today();if(!x)return;let a=s.qa.find(q=>q.d==t);if(!a)s.qa.push(a={id:t,d:t,q:ask1(t)});a[s.me]=x;tell('ask',P[s.me]+'回答了今天的問題');save();document.activeElement.blur();draw();toast('已送出')}};
 document.addEventListener('submit',e=>{const f=forms[e.target.id];if(f){e.preventDefault();f()}});
 
 /* ---------- 設定 ---------- */
