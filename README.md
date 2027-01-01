@@ -2,7 +2,7 @@
 
 兩個人共用的手機 App：帳本、行事曆、課表、考試週、旅遊、今天吃什麼、我家那隻、便利貼、待辦、願望、相簿、每日一問、通知。
 
-這個資料夾是公開的，不要放配對代碼、搬家檔或 `push-worker.js`。
+這個資料夾是公開的，不要放配對代碼或搬家檔。
 
 ## 1. 放上 GitHub Pages
 1. GitHub 右上角 **+** → **New repository**，名稱 `two-days`，選 **Public**，按 **Create repository**。
@@ -21,14 +21,13 @@ Firebase 沿用「今天吃什麼」的專案和規則，不用另外設定。
 小窩 → 設定 → 匯入搬家檔，選 `搬家檔.json`。
 
 ## 4. 手機通知
-1. 到 https://dash.cloudflare.com 註冊免費帳號。
-2. 在 **Workers** 建立一個新的 Worker（Hello World 範本），名稱 `two-days-push`，按 **Deploy**。
-3. 按 **Edit code**，刪掉原本的內容，貼上整份 `push-worker.js`，把 `ROOM` 換成你們的配對代碼，按 **Deploy**。
-4. 在這個 Worker 的 **Settings** 找到 **Trigger Events**（或 Triggers），加兩個 **Cron**：
-   - `0 0 * * *`：每天早上 8 點的提醒
-   - `*/15 * * * *`：有寫時間的行程，開始前約一小時提醒
-5. 複製 Worker 的網址（`https://two-days-push.….workers.dev`），貼到 App 的 小窩 → 設定 → 進階。
-6. 兩支手機各自到設定按 **開啟通知**，再按 **傳一則測試**。
+
+通知由 Cloudflare Worker `two-days-push` 發出，程式是 `push-worker.js`，裡面沒有金鑰。
+
+- KV 綁定：變數名稱 `KV`，命名空間 `two-days-push`（放它自己產生的金鑰和要提醒的配對）。
+- 排程兩個：`0 0 * * *`（台灣早上 8 點的整理）、`*/15 * * * *`（行程開始前一小時內的提醒）。
+- KV 裡的 `vapid` 不要刪，刪掉後兩支手機都要重新開啟通知。
+- 兩支手機各自到 小窩 → 設定 按 **開啟通知**，再按 **傳一則測試**。測試成功過，早上和開始前的提醒才會開始。
 
 ## 修改
 | 想改什麼 | 檔案 |

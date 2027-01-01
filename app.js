@@ -67,7 +67,8 @@ const busy=(w,d)=>{const g=s.xm.filter(x=>on2(x,w)).map(x=>gap(x.d,d)).filter(g=
 const exam=w=>s.app.xo&&s.xm.some(x=>on2(x,w)&&diff(x.d)>=0&&diff(x.d)<=7);
 const unread=()=>s.nb.filter(n=>n.to==s.me&&!n.rd);
 const tell=(ty,t)=>{const to=ot();if((s['p'+to].ns||{})[ty]===0)return 0;const q=exam(to)&&/post|wish|ask/.test(ty)?1:0;s.nb.push({id:nid(),to,ty,t,at:Date.now(),rd:0,q});s.nb=s.nb.slice(-60);if(!q)pushTo(to,t);return 1};
-const pushTo=(to,t)=>{const u=s.app.push;if(u)fetch(u,{method:'POST',body:JSON.stringify({room:code,to,title:'豬狗不如',body:t})}).catch(()=>{})};
+const pushUrl=()=>s.app.push||'https://two-days-push.jimmy0908380128.workers.dev';
+const pushTo=(to,t)=>{const u=pushUrl();if(u)fetch(u,{method:'POST',body:JSON.stringify({room:code,to,title:'豬狗不如',body:t})}).catch(()=>{})};
 const src=p=>p.src||'pics/'+p.id;
 const pic=p=>p.pc?`<img data-p="${E(src(p))}" ${p.th?`src="${E(p.th)}"`:''} alt="${P[p.w]}的照片">`:'';
 const full={};const load=async p=>full[p]??=(await(await join(code)).get(p).catch(()=>null))?.d;
@@ -242,9 +243,9 @@ const SA={
  iam(b){const first=!s.me||!code;s.me=b.v;LS.set('me',b.v);if(first||W2.room){LS.set('code',W2.code||code);return location.reload()}const p=LS.get('push');const go=()=>location.reload();if(p)join(code).then(c=>c.merge('d_push/'+p,{w:b.v})).then(go,go);else go()},
  recode(){W2.room=null;W2.ask=0;W2.err='';setup()},
  copy(){navigator.clipboard.writeText(code).then(()=>toast('複製好了'),()=>toast('複製不了，請長按代碼'))},
- async pon(){try{if(await Notification.requestPermission()!='granted'){draw();return toast('沒有開啟通知')}toast('開啟中…');const r=await navigator.serviceWorker.ready,key=(await(await fetch(s.app.push)).text()).trim(),old=await r.pushManager.getSubscription();await old?.unsubscribe();const u=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(key)}),id=LS.get('push')||nid();await(await join(code)).set('d_push/'+id,{w:s.me,sub:u.toJSON(),at:Date.now()});LS.set('push',id);draw();toast('通知開好了，按「傳一則測試」看看')}catch(e){toast('開啟失敗：'+(e.message||e))}},
+ async pon(){try{if(await Notification.requestPermission()!='granted'){draw();return toast('沒有開啟通知')}toast('開啟中…');const r=await navigator.serviceWorker.ready,kr=await fetch(pushUrl());if(!kr.ok)throw new Error('通知服務還在準備，過一下再試');const key=(await kr.text()).trim(),old=await r.pushManager.getSubscription();await old?.unsubscribe();const u=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(key)}),id=LS.get('push')||nid();await(await join(code)).set('d_push/'+id,{w:s.me,sub:u.toJSON(),at:Date.now()});LS.set('push',id);draw();toast('通知開好了，按「傳一則測試」看看')}catch(e){toast('開啟失敗：'+(e.message||e))}},
  async poff(){const id=LS.get('push');try{await(await(await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe()}catch{}LS.set('push',null);send(c=>c.del('d_push/'+id));draw();toast('這支手機不會再收到通知')},
- async ptest(){try{const r=await fetch(s.app.push,{method:'POST',body:JSON.stringify({room:code,to:s.me,title:'豬狗不如',body:'通知設定成功'})}),t=await r.json();toast(t.sent?'送出了，幾秒內會跳出來':'沒有送成功：'+(t.error||'找不到這支手機'))}catch{toast('連不上通知服務，請檢查網址')}},
+ async ptest(){try{const r=await fetch(pushUrl(),{method:'POST',body:JSON.stringify({room:code,to:s.me,title:'豬狗不如',body:'通知設定成功'})}),t=await r.json();toast(t.sent?'送出了，幾秒內會跳出來':'沒有送成功：'+(t.error||'找不到這支手機'))}catch{toast('連不上通知服務，請檢查網址')}},
  async exp(){toast('整理中…');try{const c=await join(code),cols={};for(const k of COLS){const l=await c.list(k);if(l.length)cols[k]=l}const n=`豬狗不如備份-${today()}.json`,f=new File([JSON.stringify({v:1,at:today(),cols})],n,{type:'application/json'});if(iOS&&navigator.canShare?.({files:[f]}))return navigator.share({files:[f]}).catch(()=>{});const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9e3);toast('備份檔下載好了')}catch{toast('匯出失敗，請確認有網路')}},
  leave(b){const e=$('main').querySelector('[data-a=leave]');if(!e.dataset.s){e.dataset.s=1;e.textContent='確定解除？雲端資料不會刪掉，再按一次';return}const id=LS.get('push'),go=()=>{localStorage.removeItem('td:data:'+code);for(const k of['code','me','push','names'])LS.set(k,null);location.reload()};id?join(code).then(c=>c.del('d_push/'+id)).then(go,go):go()},
  hide0(){LS.set('hide0',1);draw()}};
@@ -287,7 +288,7 @@ ${sect('這支手機是誰的',`<div class="seg">${['j','n'].map(w=>`<button dat
 <button class="row" data-a="since"><span class="g"><b>在一起的日子</b><span class="dim">${s.app.since?s.app.since.replaceAll('-','/'):'還沒設定'}</span></span></button>
 ${sect('配對代碼',`<p class="code">${E(code)}</p><div class="x" style="margin-top:10px"><button class="btn" data-a="copy">複製</button></div><p class="dim" style="margin-top:8px">在另一支手機打開 App，輸入這組就會同步。</p>`)}
 ${sect('搬家和備份',`<p class="dim">匯入只會補上沒有的資料，不會蓋掉現在的。</p><label><span>匯入搬家檔或備份檔</span><input id="s-imp" type="file" accept=".json,application/json"></label><button class="btn" style="margin-top:12px" data-a="exp">匯出備份</button>`)}
-<details><summary style="min-height:44px;display:flex;align-items:center;cursor:pointer">進階</summary><form id="pushf" style="padding:0"><label><span>通知服務的網址，兩支手機設定一次就好</span><input id="s-push" inputmode="url" autocapitalize="off" value="${E(s.app.push||'')}" placeholder="https://…workers.dev"></label><button class="btn">儲存</button></form><button data-a="leave" style="margin-top:14px;text-decoration:underline">這支手機解除配對</button></details></div>`;
+<details><summary style="min-height:44px;display:flex;align-items:center;cursor:pointer">進階</summary><form id="pushf" style="padding:0"><label><span>通知服務的網址，已經設定好，不用填</span><input id="s-push" inputmode="url" autocapitalize="off" value="${E(s.app.push||'')}" placeholder="https://…workers.dev"></label><button class="btn">儲存</button></form><button data-a="leave" style="margin-top:14px;text-decoration:underline">這支手機解除配對</button></details></div>`;
 document.addEventListener('change',async e=>{if(e.target.id!='s-imp'||!e.target.files[0])return;const f=e.target.files[0];e.target.value='';let j;try{j=JSON.parse(await f.text());if(j.v!=1||!j.cols)throw 0}catch{return toast('這個檔案讀不出來，請選 .json 的搬家檔或備份檔')}
  toast('匯入中…');let n=0,k=0;try{const c=await join(code);for(const col of COLS){const l=j.cols[col];if(!Array.isArray(l)||!l.length)continue;const has=new Set((await c.list(col)).map(x=>x.id));for(const{id,...d}of l){if(!/^[\w-]+$/.test(id))continue;if(has.has(id)){k++;continue}await c.set(col+'/'+id,d);n++}}toast(`帶入 ${n} 筆${k?`，${k} 筆原本就有，沒有動`:''}`)}catch(e){toast(`匯入到一半斷線了，已帶入 ${n} 筆，再選一次會接著補`)}});
 // 有寫入雲端後等雲端確認，所以匯入需要網路
@@ -297,12 +298,12 @@ const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator
 const iOS=/iPhone|iPad/.test(navigator.userAgent),canPush=()=>'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
 const pushOn=()=>canPush()&&Notification.permission=='granted'&&LS.get('push');
 const pushBox=()=>{const box=(t,b='')=>`<section class="big ${pushOn()?'s':'b'}"><h2>手機通知</h2><p style="margin:6px 0 ${b?12:0}px">${t}</p>${b}</section>`,dk='style="background:#1f2147;color:#fff"';
- if(!s.app.push)return box('通知服務還沒設定，現在只有打開 App 才看得到新動態。照安裝說明第 4 步做好後，把網址貼在設定的「進階」。');
+ if(!pushUrl())return box('通知服務還沒設定，現在只有打開 App 才看得到新動態。照安裝說明第 4 步做好後，把網址貼在設定的「進階」。');
  if(iOS&&!standalone())return box('iPhone 要先把 App 加到主畫面，再從主畫面打開，才能開啟通知。');
  if(!canPush())return box('這個瀏覽器不支援通知。');
  if(Notification.permission=='denied')return box('通知被關掉了。請到手機的設定，把「豬狗不如」的通知打開。');
  return pushOn()?box('這支手機已經開啟。',`<div class="x"><button class="btn" data-a="ptest">傳一則測試</button><button data-a="poff" style="padding:0 12px;text-decoration:underline">關閉</button></div>`):box(`開啟後，${E(P[ot()])}新增東西時會跳通知。`,`<button class="btn" ${dk} data-a="pon">開啟通知</button>`)};
-const start0=()=>{if(LS.get('hide0'))return'';const l=[];if(!standalone())l.push(`<p>${iOS?'加到主畫面：用 Safari 打開，按下方的分享，再選「加入主畫面」。':'加到主畫面：按瀏覽器右上角的選單，選「安裝應用程式」或「加到主畫面」。'}</p>`);if(s.app.push&&!pushOn())l.push('<button class="btn" data-a="go" data-v="set">開啟手機通知</button>');if(!s.tt.some(x=>x.w==s.me))l.push('<button class="btn" data-a="go" data-v="class">填我的課表</button>');
+const start0=()=>{if(LS.get('hide0'))return'';const l=[];if(!standalone())l.push(`<p>${iOS?'加到主畫面：用 Safari 打開，按下方的分享，再選「加入主畫面」。':'加到主畫面：按瀏覽器右上角的選單，選「安裝應用程式」或「加到主畫面」。'}</p>`);if(pushUrl()&&!pushOn())l.push('<button class="btn" data-a="go" data-v="set">開啟手機通知</button>');if(!s.tt.some(x=>x.w==s.me))l.push('<button class="btn" data-a="go" data-v="class">填我的課表</button>');
  return l.length?`<section class="big s" style="display:grid;gap:12px"><div class="x sp"><h2>還沒設定好的</h2><button data-a="hide0" class="dim" style="padding-left:16px">不用提醒</button></div>${l.join('')}</section>`:''};
 
 /* ---------- 內建的三頁（吃什麼、我家那隻、宜蘭）會用到的 ---------- */
