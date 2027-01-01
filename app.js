@@ -1,5 +1,6 @@
 // 豬狗不如：首頁、帳本、行程、旅遊、小窩。吃什麼、我家那隻、宜蘭在各自的資料夾，資料都走 cloud.js。
 import { connect, asDb } from './cloud.js';
+import { expand, hits, addDays, span } from './repeat.js';
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const P={j:'我',n:'對方',b:'一起'},S={j:'我',n:'你',b:'倆'};
 const short=n=>/^[\x00-\x7f]/.test(n)?n[0].toUpperCase():n.at(-1);
@@ -44,7 +45,10 @@ function listen(){
 const bad=e=>{$('main').dataset.err=e.code||'';toast(e.code=='permission-denied'?'雲端拒絕連線，請檢查配對代碼':'暫時連不上雲端，先存在這支手機')};
 const join=c=>cloudP??=connect(c).then(x=>{cloud=x;return x},e=>{cloudP=null;throw e});
 const ot=()=>s.me=='j'?'n':'j',dot=w=>`<span class="dot ${w}">${S[w]}</span>`;
-const ev=d=>s.ev.filter(e=>e.d<=d&&e.e>=d).sort((a,b)=>a.h<b.h?-1:1);
+let evc={};const ev=d=>evc[d]??=expand(s.ev,d,d).sort((a,b)=>(a.h||'')<(b.h||'')?-1:1); // 每次重畫前清掉
+const RP={'':'不重複',day:'每天',week:'每週',week2:'每兩週',month:'每月',year:'每年'};
+const rpText=e=>!e.rp?'':/week/.test(e.rp)?RP[e.rp]+[...String(e.wd||D(e.d).getDay())].map(x=>W[x]).join('、'):RP[e.rp];
+const when=e=>e.e!=e.d?`${md(e.d)}${e.h?' '+e.h:''} – ${md(e.e)}${e.h2?' '+e.h2:''}`:`${md(e.d)}　${e.h?e.h+(e.h2?'–'+e.h2:''):'整天'}`;
 const free=d=>{const r=[];let c=null;T.forEach((_,i)=>{if(s.tt.some(x=>x.d==d&&x.f<=i&&x.l>=i))c=null;else if(c)c[1]=i;else r.push(c=[i,i])});return r};
 const endT=i=>{const[h,m]=T[i][1].split(':');return(+m+50>=60?+h+1:+h)+':'+String((+m+50)%60).padStart(2,'0')};
 const fr=r=>T[r[0]][1]+'–'+endT(r[1]);
@@ -56,7 +60,8 @@ const head=(t,b,k)=>`<div class="x sp"><h1>${t}</h1><button class="btn" data-a="
 const sub=(t,b,k)=>`<button class="back" data-a="go" data-v="nest">◀ 小窩</button>`+(b?head(t,b,k):`<h1>${t}</h1>`);
 const I={pet:'M12 20C4 14 3 10 5 7c2-3 6-2 7 1 1-3 5-4 7-1 2 3 1 7-7 13z',eat:'M6 3v7a3 3 0 006 0V3M9 3v18M17 3c-3 3-3 8 0 10v8',ask:'M4 5h16v11H11l-5 4v-4H4zM9.500 9a2.500 2.500 0 113 2.400V13',wish:'M12 3l2.700 5.700 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3 1.200-6.200L3 9.500l6.300-.8z',album:'M3 6h18v13H3zM3 16l5-5 4 4 3-3 6 5M16 9h.01',note:'M5 4h14v10l-5 6H5zM14 20v-6h5',todo:'M4 6l2 2 3-4M4 15l2 2 3-4M13 6h7M13 15h7',share:'M12 15V3M8 7l4-4 4 4M5 12v8h14v-8',bell:'M6 17V11a6 6 0 0112 0v6l2 1H4zM10 21h4'};
 const ico=k=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${I[k]}"/></svg>`;
-const trips=()=>s.ev.filter(e=>e.w=='b'&&e.e>e.d).sort((a,b)=>a.d<b.d?-1:1);
+const isTrip=e=>e.w=='b'&&!e.rp&&e.e>e.d&&!!(e.tp||e.app||e.plan||!e.h||span(e.d,e.e)>1); // 跨夜的聚會不算旅行
+const trips=()=>s.ev.filter(isTrip).sort((a,b)=>a.d<b.d?-1:1);
 const on2=(x,w)=>x.w==w||x.w=='b',gap=(a,b)=>Math.round((D(a)-D(b))/864e5);
 const busy=(w,d)=>{const g=s.xm.filter(x=>on2(x,w)).map(x=>gap(x.d,d)).filter(g=>g>=0&&g<=2);return g.length?(Math.min(...g)?1:2):0};
 const exam=w=>s.app.xo&&s.xm.some(x=>on2(x,w)&&diff(x.d)>=0&&diff(x.d)<=7);
@@ -70,7 +75,7 @@ const hydrate=(root=$('main'))=>root.querySelectorAll('img[data-p]').forEach(asy
 const shots=()=>[...s.po.filter(p=>p.pc),...tp];
 const alb=l=>`<div class="alb">${l.map(p=>`<button data-a="big" data-i="${E(p.id)}" aria-label="${md(p.d)} ${E(p.t)}">${pic(p)}</button>`).join('')}</div>`;
 const exRow=(e,amt)=>`<button class="row" data-a="ed" data-k="ex" data-i="${e.id}">${dot(e.p)}<span class="g"><b>${E(e.t)}</b><span class="dim">${md(e.d)}　${e.c=='還款'?'還款':P[e.p]+'付　'+(e.s=='treat'?'請客':SP[e.s])}</span></span><span class="r">${$$(amt)}</span></button>`;
-const evRow=e=>`<button class="row" data-a="ed" data-k="ev" data-i="${e.id}">${dot(e.w)}<span class="g"><b>${E(e.t)}</b><span class="dim">${md(e.d)}${e.e!=e.d?'–'+md(e.e):''}　${E(e.h)||'整天'}</span></span></button>`;
+const evRow=e=>`<button class="row" data-a="ed" data-k="ev" data-i="${e.id}" data-o="${e.o||''}">${dot(e.w)}<span class="g"><b>${E(e.t)}</b><span class="dim">${E(when(e))}${e.rp?'　'+rpText(e):''}</span></span></button>`;
 const toRow=t=>`<div class="row ${t.k?'done':''}"><button class="ck" role="checkbox" aria-checked="${!!t.k}" aria-label="完成 ${E(t.t)}" data-a="ck" data-i="${t.id}">${t.k?'✓':''}</button><button class="g" style="text-align:start" data-a="ed" data-k="to" data-i="${t.id}"><b>${E(t.t)}</b>${t.d?`<span class="dim">${md(t.d)} 前</span>`:''}</button>${dot(t.w)}</div>`;
 const sort=a=>[...a].sort((x,y)=>x.d<y.d?1:x.d>y.d?-1:(x.id<y.id?1:-1));
 const person=(x,c,h)=>`<g transform="translate(${x} 208)"><path d="M-25 52q-4-52 25-52t25 52z" fill="${c}"/><path d="M4 1q22 8 21 51h-14q4-34-7-51z" fill="#1f2147" opacity=".14"/><circle cy="-16" r="18" fill="#f7c9a4"/>${h}</g>`;
@@ -93,8 +98,8 @@ return `<div class="pad">${plan()}<div class="row"><span class="g"><b>考試週�
 <section class="big b"><h2>這幾天適合約會</h2>${ok.map(o=>`<div class="x sp" style="margin-top:8px"><span>${md(o[0])}（${W[D(o[0]).getDay()]}）${o[1]}</span><button class="btn" style="background:#1f2147;color:#fff" data-a="date" data-d="${o[0]}" data-h="${o[2]}">約這天</button></div>`).join('')||'<p>這兩週都有人要準備考試。</p>'}</section></div>`}};
 const V={
 home(){
- const nxm=s.xm.filter(x=>diff(x.d)>=0&&diff(x.d)<=7).sort((a,b)=>a.d<b.d?-1:1)[0],t=today(),nx=s.ev.filter(e=>e.w=='b'&&e.d>t).sort((a,b)=>a.d<b.d?-1:1),big=nx.find(e=>e.e!=e.d)||nx[0],wd=new Date().getDay(),n=s.no.filter(x=>x.w==ot()).at(-1),b=s.ex.reduce((a,e)=>a+owe(e),0);
- const f=wd%6?free(wd):null,ev3=s.ev.filter(e=>e.e>=t).sort((a,b)=>a.d<b.d?-1:1).slice(0,3);
+ const nxm=s.xm.filter(x=>diff(x.d)>=0&&diff(x.d)<=7).sort((a,b)=>a.d<b.d?-1:1)[0],t=today(),nx=expand(s.ev.filter(e=>e.w=='b'&&(!e.rp||e.rp=='year')),off(1),off(400)).filter(e=>e.d>t),big=nx.find(isTrip)||nx[0],wd=new Date().getDay(),n=s.no.filter(x=>x.w==ot()).at(-1),b=s.ex.reduce((a,e)=>a+owe(e),0);
+ const f=wd%6?free(wd):null,seen={},ev3=expand(s.ev,t,off(400)).filter(e=>e.rp?!seen[e.id]&&(seen[e.id]=1):1).slice(0,3);
  return `<div class="hero" id="hero"><div class="top"><button class="who" data-a="go" data-v="set" aria-label="設定">${dot(s.me)}${E(P[s.me])}</button><span class="x" style="gap:8px"><button class="ic" data-a="go" data-v="bell" aria-label="通知，${unread().length} 則未讀">${ico('bell')}${unread().length?`<em>${unread().length}</em>`:''}</button><button class="who" style="padding:4px 16px" data-a="miss">想你了</button></span></div>${scene()}<div class="t">${big?`<p>${E(big.t)}還有</p><p class="r"><b>${diff(big.d)}</b>天</p>`:'<p class="r" style="font-size:26px">下次要去哪？</p>'}</div></div>
 <div class="pad">${s["p"+ot()].mi?.d==t?`<p class="r" style="font-size:20px">${P[ot()]}今天想你 ${s["p"+ot()].mi.c} 次</p>`:""}${start0()}${s.app.xo&&nxm?`<button class="big j" style="padding:14px 18px;text-align:start" data-a="go" data-v="exam"><span class="r" style="font-size:20px">考試週</span><span style="display:block;font-size:15px">${nxm.w=='b'?'你們':P[nxm.w]} ${diff(nxm.d)?diff(nxm.d)+' 天後':'今天'}：${E(nxm.t)}</span></button>`:''}<div class="tiles">${[['eat','b','今天吃什麼'],['ask','n','每日一問']].map(t=>`<button class="tile ${t[1]}" style="min-height:88px" data-a="${t[0]=='eat'?'emb':'go'}" data-v="${t[0]}">${ico(t[0])}${t[2]}</button>`).join('')}</div>
 ${n?`<button class="note ${n.w}" style="min-height:90px;rotate:0deg" data-a="go" data-v="note">${E(n.t)}<small>${P[n.w]}貼的</small></button>`:''}
@@ -136,14 +141,14 @@ album(){const l=sort(shots()),g={},y=today().slice(0,4),was=l.filter(p=>p.d.slic
 note(){return `<div class="pad">${sub('便利貼','貼一張','no')}<div class="notes">${[...s.no].reverse().map(n=>`<button class="note ${n.w}" data-a="ed" data-k="no" data-i="${n.id}">${E(n.t)}<small>${P[n.w]}</small></button>`).join('')||'<p class="dim">還沒有便利貼。</p>'}</div></div>`},
 todo(){return `<div class="pad">${sub('待辦','加待辦','to')}${['b','j','n'].map(w=>{const l=s.to.filter(t=>t.w==w).sort((a,b)=>a.k-b.k);return `<section><h2>${w=='b'?'一起做':P[w]}</h2>${l.map(toRow).join('')||'<p class="dim">沒有待辦。</p>'}</section>`}).join('')}</div>`},
 share(){return `<div class="pad">${sub('分享','分享','po')}${sort(s.po.filter(p=>!p.gp||p.id==s.po.find(x=>x.gp==p.gp).id)).map(p=>{const g=p.gp?s.po.filter(x=>x.gp==p.gp):[];return `<article class="post"><button class="x" style="text-align:start" data-a="ed" data-k="po" data-i="${p.id}" data-g="1">${dot(p.w)}<span>${P[p.w]}　<span class="dim">${md(p.d)}${g.length>1?`　${g.length} 張`:""}</span></span></button>${p.t?`<p>${E(p.t)}</p>`:""}${g.length>1?alb(g):pic(p)}<button class="like" data-a="like" data-i="${p.id}" aria-pressed="${p.l.includes(s.me)}">♥ ${p.l.length?p.l.map(w=>P[w]).join('、')+'喜歡':'喜歡'}</button></article>`}).join('')||'<p class="dim">還沒有分享。</p>'}</div>`},
-bell(){const m=s.me,l=s.nb.filter(n=>n.to==m).reverse().slice(0,20),due=(s['p'+m].ns||{}).due===0?[]:[...s.to.filter(t=>!t.k&&t.d&&on2(t,m)&&diff(t.d)<=1).map(t=>[t.d,'待辦：'+t.t]),...s.ev.filter(e=>on2(e,m)&&diff(e.d)>=0&&diff(e.d)<=1).map(e=>[e.d,(e.h?e.h+' ':'')+e.t]),...s.xm.filter(x=>on2(x,m)&&diff(x.d)>=0&&diff(x.d)<=3).map(x=>[x.d,'考試：'+x.t])].sort((a,b)=>a[0]<b[0]?-1:1);
+bell(){const m=s.me,l=s.nb.filter(n=>n.to==m).reverse().slice(0,20),due=(s['p'+m].ns||{}).due===0?[]:[...s.to.filter(t=>!t.k&&t.d&&on2(t,m)&&diff(t.d)<=1).map(t=>[t.d,'待辦：'+t.t]),...expand(s.ev.filter(e=>on2(e,m)),today(),off(1)).filter(e=>diff(e.d)>=0).map(e=>[e.d,(e.h?e.h+' ':'')+e.t]),...s.xm.filter(x=>on2(x,m)&&diff(x.d)>=0&&diff(x.d)<=3).map(x=>[x.d,'考試：'+x.t])].sort((a,b)=>a[0]<b[0]?-1:1);
  const h=`<div class="pad">${sub('通知')}${pushBox()}<section><h2>快到了</h2>${due.map(d=>`<div class="row"><span class="r" style="width:60px">${diff(d[0])<0?'過期':['今天','明天','後天'][diff(d[0])]||diff(d[0])+' 天後'}</span><span class="g">${E(d[1])}</span></div>`).join('')||'<p class="dim">今天和明天沒有要提醒的事。</p>'}</section><section><h2>${P[ot()]}那邊的動態</h2>${l.map(n=>`<div class="row">${dot(ot())}<span class="g">${n.rd?E(n.t):`<b>${E(n.t)}</b>`}<span class="dim" style="display:block">${md(ymd(new Date(n.at)))} ${new Date(n.at).toTimeString().slice(0,5)}${n.q?'　考試週，沒有跳出來':''}</span></span></div>`).join('')||'<p class="dim">還沒有通知。</p>'}</section><section><h2>${P[m]}要收哪些通知</h2>${NS.map(([k,t])=>`<div class="row"><span class="g">${t}</span><button class="sw" role="switch" aria-checked="${(s['p'+m].ns||{})[k]!==0}" aria-label="${t}" data-a="ns" data-v="${k}"></button></div>`).join('')}<div class="row"><span class="g">想你了<span class="dim" style="display:block">不會通知，打開首頁才看得到次數</span></span></div></section></div>`;
  if(s.nb.some(n=>n.to==m&&!n.rd)){s.nb.forEach(n=>{if(n.to==m)n.rd=1});setTimeout(save)}return h},
 set(){return setView()}
 };
 const NAV=[['home','首頁','M4 11l8-7 8 7v9H4z'],['money','帳本','M5 4h14v16l-3-2-2 2-2-2-2 2-2-2-3 2zM9 9h6M9 13h6'],['cal','行程','M4 6h16v14H4zM4 11h16M8 3v4M16 3v4'],['travel','旅遊','M3 13l18-9-6 17-4-7zM11 14l10-10'],['nest','小窩','M5 4h14v10l-5 6H5zM14 20v-6h5']];
 const PAR=t=>({trip:'travel'})[t]||(NAV.some(n=>n[0]==t)?t:'nest');
-const draw=t=>{$('main').innerHTML=V[v.tab]();hydrate();$('nav').innerHTML=NAV.map(n=>`<button data-a="go" data-v="${n[0]}" ${PAR(v.tab)==n[0]?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${n[2]}"/></svg>${n[1]}</button>`).join('');if(t)$('main').scrollTop=0};
+const draw=t=>{evc={};$('main').innerHTML=V[v.tab]();hydrate();$('nav').innerHTML=NAV.map(n=>`<button data-a="go" data-v="${n[0]}" ${PAR(v.tab)==n[0]?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${n[2]}"/></svg>${n[1]}</button>`).join('');if(t)$('main').scrollTop=0};
 let tm;const toast=(t,undo)=>{const x=$('toast');x.innerHTML=`<span>${E(t)}</span>`;if(undo){const b=document.createElement('button');b.textContent='復原';b.onclick=()=>{undo();save();draw();x.hidden=true};x.append(b)}x.hidden=false;clearTimeout(tm);tm=setTimeout(()=>x.hidden=true,5000)};
 const wh=(l,b)=>({k:'w',l,o:(b?['b','j','n']:['j','n']).map(w=>[w,P[w]])});
 const rs=l=>({k:'r',l,sel:[['','沒有'],...trips().map(e=>[e.id,E(e.t)])]}),LK={tr:'ev'};
@@ -152,9 +157,11 @@ sg:['存錢目標',()=>[{k:'t',l:'為了什麼存',r:1},{k:'goal',l:'目標金�
 dp:['存錢',()=>[wh('誰存的'),{k:'a',l:'金額',y:'number',r:1},{k:'d',l:'日期',y:'date',r:1}],()=>({w:s.me,d:today()})],
 wi:['願望',()=>[{k:'t',l:'想做的事',r:1},{k:'c',l:'分類',o:WC.map(c=>[c,c])},wh('誰的願望',1)],()=>({w:'b',k:'',c:WC.includes(v.wc)?v.wc:'去哪裡'})],
 xm:['考試或報告',()=>[{k:'t',l:'科目',r:1},wh('誰的',1),{k:'d',l:'日期',y:'date',r:1},{k:'h',l:'時間（可不填）',y:'time'}],()=>({w:s.me})],
-tr:['旅行',()=>[{k:'t',l:'去哪裡',r:1},{k:'d',l:'出發',y:'date',r:1},{k:'e',l:'回來',y:'date',r:1},{k:'plan',l:'每天的安排，一行寫一天（可不填）',area:1}],()=>({w:'b',h:''})],
+tr:['旅行',()=>[{k:'t',l:'去哪裡',r:1},{k:'d',l:'出發',y:'date',r:1},{k:'e',l:'回來',y:'date',r:1},{k:'plan',l:'每天的安排，一行寫一天（可不填）',area:1}],()=>({w:'b',h:'',tp:1})],
 ex:['一筆花費',()=>[{k:'t',l:'項目',r:1},{k:'a',l:'金額',y:'number',r:1},{k:'p',l:'誰付的',o:[['j',P.j],['n',P.n]]},{k:'s',l:'怎麼算',o:Object.entries(SP)},{k:'c',l:'分類',o:C.map(c=>[c,c])},{k:'d',l:'日期',y:'date',r:1},rs('算進哪趟旅行')],()=>({r:'',p:s.me,s:v.m=='own'&&v.tab=='money'?'own':'half',c:'吃喝',d:today()})],
-ev:['行程',()=>[{k:'t',l:'要做什麼',r:1},{k:'d',l:'開始日期',y:'date',r:1},{k:'e',l:'結束日期',y:'date',r:1},{k:'h',l:'時間（可不填）',y:'time'},wh('誰的行程',1)],()=>({d:v.day,e:v.day,w:'b'})],
+ev:['行程',o=>[{k:'t',l:'要做什麼',r:1},{k:'d',l:'開始日期',y:'date',r:1,hf:1},{k:'h',l:'開始時間',y:'time',hf:1},{k:'e',l:'結束日期',y:'date',r:1,hf:1},{k:'h2',l:'結束時間',y:'time',hf:1},{html:'<p class="dim" style="margin-top:-8px">時間不填就是整天。</p>'},wh('誰的行程',1),{k:'rp',l:'重複',sel:Object.entries(RP)},
+ {html:`<fieldset id="wdw"><legend>星期幾，可以選很多天</legend><div class="ch">${[...W].map((w,i)=>`<label><input type="checkbox" value="${i}" ${String(o.wd||D(o.d).getDay()).includes(i)?'checked':''}><em style="padding:0 11px">${w}</em></label>`).join('')}</div></fieldset>`},{k:'ru',l:'重複到哪一天（不填就一直重複）',y:'date'},
+ {html:o.x?.length?`<div id="xw"><span class="dim">已經排除的日子，點一下可以加回來</span><div class="chips" style="margin-top:6px">${[...o.x].sort().map(x=>`<button type="button" data-x="${E(x)}">${md(x)}（${W[D(x).getDay()]}） ✕</button>`).join('')}</div></div>`:''}],()=>({d:v.day,e:v.day,w:'b',h:'',h2:'',rp:'',wd:'',ru:''})],
 tt:['課程',()=>[{k:'t',l:'課名',r:1},wh('誰的課'),{k:'d',l:'星期',o:[1,2,3,4,5].map(d=>[d,W[d]])},{k:'f',l:'從第幾節',sel:T.map((t,i)=>[i,t[0]+'（'+t[1]+'）'])},{k:'l',l:'到第幾節',sel:T.map((t,i)=>[i,t[0]+'（'+endT(i)+' 下課）'])}],()=>({w:v.c=='all'?s.me:v.c,d:1,f:0,l:1})],
 no:['便利貼',()=>[{k:'t',l:'想說什麼',area:1,r:1}],()=>({w:s.me})],
 to:['待辦',()=>[{k:'t',l:'要做什麼',r:1},wh('誰來做',1),{k:'d',l:'期限（可不填）',y:'date'}],()=>({w:'b',k:0})],
@@ -165,14 +172,20 @@ const shrink=async f=>{const im=await createImageBitmap(f),mk=(m,Q)=>{const r=Ma
 const upPic=(id,d)=>{full['pics/'+id]=d;send(c=>c.set('pics/'+id,{d}))};
 const dropPic=l=>setTimeout(()=>l.forEach(o=>{if(!s.po.some(x=>x.id==o.id))send(c=>c.del('pics/'+o.id))}),7000);
 // grp：一次傳很多張的那一組，一起改文字、日期或一起刪
-const open=(k,id,pre,grp)=>{const ls=LK[k]||k,[title,fs,def]=F[k];let o=id?s[ls].find(x=>x.id==id):{...def(),...pre};if(!o)return;const mates=grp&&o.gp?s.po.filter(x=>x.gp==o.gp):[];const was=JSON.parse(JSON.stringify(o)),d=$('dlg');
- d.innerHTML=`<form id="f"><div class="x sp"><h2>${id?'修改':'新增'}${title}</h2><button type="button" id="cl" style="padding:0 8px">取消</button></div>${fs().map(f=>f.o?`<fieldset><legend>${f.l}</legend><div class="ch">${f.o.map(([a,b])=>`<label><input type="radio" name="${f.k}" value="${a}" ${o[f.k]==a?'checked':''}><em>${b}</em></label>`).join('')}</div></fieldset>`:`<label><span>${f.l}</span>${f.sel?`<select id="f-${f.k}" name="${f.k}">${f.sel.map(([a,b])=>`<option value="${a}" ${o[f.k]==a?'selected':''}>${b}</option>`).join('')}</select>`:f.area?`<textarea id="f-${f.k}" name="${f.k}" rows="${f.r?3:5}" ${f.r?'required':''}>${E(o[f.k])}</textarea>`:`<input id="f-${f.k}" name="${f.k}" type="${f.y||'text'}" ${f.r?'required':''} ${f.y=='number'?'min="1" step="1" inputmode="numeric"':''} ${f.y=='file'?'accept="image/*"'+(id?'':' multiple'):`value="${E(o[f.k])}"`}>`}</label>`).join('')}<p id="er" role="alert" style="color:light-dark(#b3261e,#ffb4a9)"></p><div class="x"><button class="btn g">儲存</button>${id?'<button type="button" id="rm" style="padding:0 12px">'+(mates.length>1?`刪除這 ${mates.length} 張`:'刪除')+'</button>':''}</div></form>`;
+const open=(k,id,pre,grp)=>{const ls=LK[k]||k,[title,fs,def]=F[k];let o=id?s[ls].find(x=>x.id==id):{...def(),...pre};if(!o)return;const from=o.from;delete o.from; // 從重複行程拆出來單獨改的那一天
+ const mates=grp&&o.gp?s.po.filter(x=>x.gp==o.gp):[];const was=JSON.parse(JSON.stringify(o)),d=$('dlg');
+ d.innerHTML=`<form id="f"><div class="x sp"><h2>${from?'只改 '+md(from.o)+' 這天':(id?'修改':'新增')+title+(k=='ev'&&o.rp?'（整個重複）':'')}</h2><button type="button" id="cl" style="padding:0 8px">取消</button></div>${fs(o).map(f=>'html'in f?f.html:f.o?`<fieldset><legend>${f.l}</legend><div class="ch">${f.o.map(([a,b])=>`<label><input type="radio" name="${f.k}" value="${a}" ${o[f.k]==a?'checked':''}><em>${b}</em></label>`).join('')}</div></fieldset>`:`<label ${f.hf?'class="hf"':''}><span>${f.l}</span>${f.sel?`<select id="f-${f.k}" name="${f.k}">${f.sel.map(([a,b])=>`<option value="${a}" ${o[f.k]==a?'selected':''}>${b}</option>`).join('')}</select>`:f.area?`<textarea id="f-${f.k}" name="${f.k}" rows="${f.r?3:5}" ${f.r?'required':''}>${E(o[f.k])}</textarea>`:`<input id="f-${f.k}" name="${f.k}" type="${f.y||'text'}" ${f.r?'required':''} ${f.y=='number'?'min="1" step="1" inputmode="numeric"':''} ${f.y=='file'?'accept="image/*"'+(id?'':' multiple'):`value="${E(o[f.k])}"`}>`}</label>`).join('')}<p id="er" role="alert" style="color:light-dark(#b3261e,#ffb4a9)"></p><div class="x"><button class="btn g">儲存</button>${id?'<button type="button" id="rm" style="padding:0 12px">'+(mates.length>1?`刪除這 ${mates.length} 張`:'刪除')+'</button>':''}</div></form>`;
  $('cl').onclick=()=>d.close();
+ $('f').addEventListener('input',()=>$('er').textContent='');
+ const back=new Set();if(k=='ev')evForm(back);
  if(id)$('rm').onclick=()=>{if(mates.length>1){const l=s.po.filter(x=>x.gp==o.gp);s.po=s.po.filter(x=>x.gp!=o.gp);save();d.close();draw();dropPic(l);return toast(`已刪除 ${l.length} 張`,()=>s.po.push(...l))}const i=s[ls].findIndex(x=>x.id==id);if(i<0)return d.close();o=s[ls][i];s[ls].splice(i,1);save();d.close();draw();if(o.pc)dropPic([o]);toast('已刪除',()=>s[ls].splice(i,0,o))};
  $('f').onsubmit=async e=>{e.preventDefault();const q=Object.fromEntries(new FormData(e.target));const files=k=='po'?[...$('f-pic').files]:[];if('t'in q&&!q.t.trim()&&!files.length&&!(k=='po'&&o.pc))return $('er').textContent='還沒有寫內容。';
   let img='';for(const x of['a','f','l','goal'])if(x in q)q[x]=+q[x];if(k=='tt')q.d=+q.d;
   if(k=='tr'&&q.e<=q.d)return $('er').textContent='回來的日期要在出發之後。當天來回請加在行事曆。';
-  if(k=='ev'&&q.e<q.d)return $('er').textContent='結束日期不能早於開始日期。';
+  if(k=='ev'){const no=t=>$('er').textContent=t;if(q.e<q.d)return no('結束日期不能早於開始日期。');if(q.h2&&!q.h)return no('有結束時間，也要填開始時間。');if(q.h2&&q.e==q.d&&q.h2<=q.h)return no('結束時間要比開始時間晚。跨過半夜的話，結束日期請選隔天。');
+   if(!q.rp){q.wd='';q.ru='';q.x=[]}else{q.wd=/week/.test(q.rp)?[...$('wdw').querySelectorAll(':checked')].map(c=>c.value).join(''):'';if(/week/.test(q.rp)&&!q.wd)return no('選一下要在星期幾重複。');if(q.ru&&q.ru<q.d)return no('重複的最後一天不能早於開始日期。');
+    const n=span(q.d,q.e),mx={day:1,week:q.wd.length>1?1:6,week2:q.wd.length>1?1:13,month:27,year:364}[q.rp];if(n>mx)return no('這個行程太長，會和下一次重疊。請縮短，或改成不重複。');
+    q.x=(was.x||[]).filter(x=>!back.has(x));let f=q.d,i=0;while(!hits({...q,x:[]},f)&&i++<400)f=addDays(f,1);if(i>400)return no('這段期間裡沒有符合的日子，檢查一下星期幾和最後一天。');q.d=f;q.e=addDays(f,n)}}
   if(k=='tt'){if(q.l<q.f)return $('er').textContent='下課的節次要在上課之後。';if(s.tt.some(x=>x!=o&&x.w==q.w&&x.d==q.d&&x.f<=q.l&&x.l>=q.f))return $('er').textContent='這個時段已經有課了。'}
   let pics=[],bad=0;if(k=='po'){delete q.pic;if(files.length>MAXP)return $('er').textContent=`一次最多 ${MAXP} 張，你選了 ${files.length} 張。`;const fm=e.target,bt=fm.querySelector('.btn');bt.disabled=true;
    for(const[i,f]of files.entries()){if(!fm.isConnected||!d.open)return;$('er').textContent=files.length>1?`正在處理第 ${i+1} 張，共 ${files.length} 張…`:'正在處理照片…';try{pics.push(await shrink(f))}catch{bad++}}
@@ -182,10 +195,25 @@ const open=(k,id,pre,grp)=>{const ls=LK[k]||k,[title,fs,def]=F[k];let o=id?s[ls]
   else if(pics.length>1){const gp=nid();pics.forEach((p,i)=>{const n={...o,...q,l:[],gp,id:gp+'-'+String(i).padStart(2,'0'),th:p.th,pc:1};s.po.push(n);upPic(n.id,p.d)})}
   else s[ls].push(Object.assign(o,q,{id:nid()}));
   if(img)upPic(o.id,img);
-  const z={...o,...q},tl=id?0:{no:()=>['note',P[s.me]+'貼了便利貼：'+q.t],to:()=>z.w!=s.me&&['todo','新待辦：'+q.t],ev:()=>z.w=='b'&&['ev','新行程：'+q.t+'，'+md(q.d)],tr:()=>['ev','新旅行：'+q.t+'，'+md(q.d)+' 出發'],xm:()=>['ev',q.t+'是 '+md(q.d)],ex:()=>z.s!='own'&&['ex',P[s.me]+'記了一筆：'+q.t+' '+$$(q.a)],dp:()=>['ex',P[z.w]+'存了 '+$$(q.a)],sg:()=>['ex','新的存錢目標：'+q.t],po:()=>['post',P[s.me]+(pics.length?`分享了 ${pics.length} 張照片`:'分享')+(q.t.trim()?'：'+q.t:'')],wi:()=>['wish','新願望：'+q.t]}[k]?.(),sent=tl&&tell(...tl);
-  if(k=='ex')v.em=o.d.slice(0,7);if(k=='tr'){v.tab='trip';v.tr=o.id}if(k=='ev'){v.day=o.d;v.mon=o.d.slice(0,7)}
+  const z={...o,...q},tl=id?0:{no:()=>['note',P[s.me]+'貼了便利貼：'+q.t],to:()=>z.w!=s.me&&['todo','新待辦：'+q.t],ev:()=>z.w=='b'&&['ev','新行程：'+q.t+'，'+(z.rp?rpText(z):md(z.d)+(z.h?' '+z.h:''))],tr:()=>['ev','新旅行：'+q.t+'，'+md(q.d)+' 出發'],xm:()=>['ev',q.t+'是 '+md(q.d)],ex:()=>z.s!='own'&&['ex',P[s.me]+'記了一筆：'+q.t+' '+$$(q.a)],dp:()=>['ex',P[z.w]+'存了 '+$$(q.a)],sg:()=>['ex','新的存錢目標：'+q.t],po:()=>['post',P[s.me]+(pics.length?`分享了 ${pics.length} 張照片`:'分享')+(q.t.trim()?'：'+q.t:'')],wi:()=>['wish','新願望：'+q.t]}[k]?.(),sent=tl&&tell(...tl);
+  if(from){const c=s.ev.find(x=>x.id==from.id);if(c)c.x=[...new Set([...(c.x||[]),from.o])]}
+  if(k=='ex')v.em=o.d.slice(0,7);if(k=='tr'){v.tab='trip';v.tr=o.id}if(k=='ev'&&!(id&&o.rp)){v.day=o.d;v.mon=o.d.slice(0,7)}
   const ok=save();d.close();draw(k=='tr');toast(bad?`加好 ${pics.length} 張，有 ${bad} 張讀不到`:pics.length>1?`加好 ${pics.length} 張照片，正在背景上傳`:sent?'已儲存，'+P[ot()]+'會收到通知':'已儲存')};
  d.showModal()};
+// 行程表單：改開始日期時結束日期跟著走；選了重複才出現星期和最後一天
+const evForm=back=>{const g=n=>$('f-'+n),box=[...$('wdw').querySelectorAll('input')];let d0=g('d').value;
+ const sync=()=>{const r=g('rp').value;$('wdw').hidden=!/week/.test(r);g('ru').closest('label').hidden=!r;if($('xw'))$('xw').hidden=!r};g('rp').onchange=sync;sync();
+ g('d').onchange=()=>{const d=g('d').value;if(!d)return;const n=d0&&g('e').value?Math.max(0,span(d0,g('e').value)):0;g('e').value=addDays(d,n);const on=box.filter(b=>b.checked);if(d0&&on.length==1&&+on[0].value==D(d0).getDay()){on[0].checked=false;box[D(d).getDay()].checked=true}d0=d};
+ document.querySelectorAll('#xw [data-x]').forEach(b=>b.onclick=()=>{const x=b.dataset.x;back.has(x)?back.delete(x):back.add(x);b.style.textDecoration=back.has(x)?'line-through':''})};
+// 點重複行程的某一天
+const evMenu=(id,o)=>{const e=s.ev.find(x=>x.id==id);if(!e)return;const n=span(e.d,e.e),day=`${md(o)}（${W[D(o).getDay()]}）`,d=$('dlg'),get=()=>s.ev.find(x=>x.id==id),said=t=>{if(e.w=='b')tell('ev',t)};
+ d.innerHTML=`<div style="padding:20px 18px;display:grid;gap:10px"><div class="x sp"><h2 style="overflow-wrap:anywhere">${E(e.t)}</h2><button id="cl" style="padding:0 8px">取消</button></div><p class="dim">${E(when({...e,d:o,e:addDays(o,n)}))}<br>${rpText(e)}${e.ru?'，到 '+e.ru.replaceAll('-','/'):''}</p>${[['e1','只改這一天'],['e2','修改整個重複'],['d1',`只刪 ${day}`],['d2','刪掉這天和之後的'],['d3','全部刪掉']].map(([k,t])=>`<button id="${k}" class="btn" style="${k[0]=='d'?'background:var(--soft);color:var(--ink)':''}">${t}</button>`).join('')}</div>`;
+ const on=(k,f)=>$(k).onclick=()=>{d.close();f()};on('cl',()=>{});
+ on('e1',()=>{const{id:_,x,...c}=e;open('ev',0,{...c,d:o,e:addDays(o,n),rp:'',wd:'',ru:'',from:{id,o}})});on('e2',()=>open('ev',id));
+ on('d1',()=>{const c=get();if(!c)return;c.x=[...new Set([...(c.x||[]),o])];said(`${md(o)} 的「${e.t}」取消了`);save();draw();toast(`已刪除 ${md(o)} 這天`,()=>{const c=get();if(c)c.x=c.x.filter(y=>y!=o)})});
+ const all=()=>{const i=s.ev.findIndex(x=>x.id==id);if(i<0)return;const[c]=s.ev.splice(i,1);said(`「${e.t}」全部取消了`);save();draw();toast('已全部刪除',()=>s.ev.push(c))};
+ on('d2',()=>{const c=get();if(!c)return;if(!expand([c],c.d,addDays(o,-1)).some(y=>y.o<o))return all();const ru=c.ru||'';c.ru=addDays(o,-1);said(`「${e.t}」從 ${md(o)} 開始取消`);save();draw();toast(`${md(o)} 和之後的都刪了`,()=>{const c=get();if(c)c.ru=ru})});
+ on('d3',all);d.showModal()};
 const shift=(m,n)=>{const[y,a]=m.split('-');return ymd(new Date(+y,a-1+ +n,1)).slice(0,7)};
 const ban=()=>{const l=unread().filter(n=>!n.q),b=$('ban');if(!l.length)return b.hidden=true;b.innerHTML=`${dot(ot())}<span class="g"><b>豬狗不如</b>${E(l.at(-1).t)}${l.length>1?`，還有 ${l.length-1} 則`:''}</span>`;b.onclick=()=>{b.hidden=true;v.tab='bell';draw(1)};b.hidden=true;void b.offsetWidth;b.hidden=false;clearTimeout(ban.t);ban.t=setTimeout(()=>b.hidden=true,4500)};
 let eh,tok=0;
@@ -208,7 +236,7 @@ wk(b){const w=wi(b.i);w.k=w.k?'':today();if(w.k)tell('wish','願望實現了：'
 xo(){s.app.xo=s.app.xo?0:1;save();draw()},ns(b){const m=s['p'+s.me];m.ns={...m.ns,[b.v]:m.ns?.[b.v]===0?1:0};save();draw()},
 emb(b){const k=b.v,e=$('emb');let f=e.querySelector(`iframe[data-k=${k}]`);if(!e.firstChild)e.innerHTML='<div class="x"><button data-a="unemb" style="padding-right:16px">◀ 返回</button><h3 id="et"></h3></div>';$('et').textContent=EMB[k];if(!f){f=document.createElement('iframe');f.dataset.k=k;f.title=EMB[k];f.allow='geolocation; clipboard-write';f.src=k+'/index.html';e.append(f)}e.querySelectorAll('iframe').forEach(x=>x.hidden=x!=f);e.hidden=false;if(history.state!='emb')history.pushState('emb','')},
 unemb(){if($('emb').hidden)return;if(history.state=='emb'){skip=1;history.back()}closeEmb()},
-seg(b){v[b.k]=b.v;draw()},add(b){open(b.k)},ed(b){open(b.k,b.i,0,b.g)},
+seg(b){v[b.k]=b.v;draw()},add(b){open(b.k)},ed(b){b.k=='ev'&&b.o&&s.ev.find(e=>e.id==b.i)?.rp?evMenu(b.i,b.o):open(b.k,b.i,0,b.g)},
 big(b){const L=sort(shots()),at=L.findIndex(x=>x.id==b.i),p=L[at];if(!p)return;const d=$('dlg');d.innerHTML=`<div style="padding:14px;display:grid;gap:12px"><img class="bigpic" data-p="${E(src(p))}" src="${E(p.th||'')}" alt=""><p style="overflow-wrap:anywhere">${E(p.t)}</p><div class="x sp"><span class="dim">${P[p.w]}　${p.d.replaceAll('-','/')}</span><span class="x">${p.src?'':'<button id="ed2" style="padding:0 12px">修改</button>'}<button class="btn" id="cl">關閉</button></span></div>${L.length>1?`<div class="x sp"><button id="pv" ${at?"":"disabled"} style="padding:0 12px">◀ 上一張</button><span class="dim">${at+1} / ${L.length}</span><button id="nx" ${at<L.length-1?"":"disabled"} style="padding:0 12px">下一張 ▶</button></div>`:""}</div>`;$('cl').onclick=()=>d.close();for(const[x,n]of[["pv",-1],["nx",1]])if($(x))$(x).onclick=()=>A.big({i:L[at+n].id});if($('ed2'))$('ed2').onclick=()=>{d.close();open('po',p.id)};if(!d.open)d.showModal();hydrate(d)},
 miss(){const m=s['p'+s.me],t=today();m.mi={d:t,c:(m.mi?.d==t?m.mi.c:0)+1};save();for(let i=0;i<7;i++){const h=document.createElement('span');h.className='heart';h.style.cssText=`--dx:${(i-3)*22}px;animation-delay:${i*90}ms`;h.innerHTML=`<svg width="26" height="24" viewBox="0 0 26 24"><path d="M13 23C-8 9 4-5 13 5c9-10 21 4 0 18z" fill="${i%2?'#ff7d61':'#2f62e0'}"/></svg>`;$('hero').append(h);setTimeout(()=>h.remove(),2600)}toast('記下來了，'+P[ot()]+'打開首頁就會看到')},
 settle(){const b=s.ex.reduce((a,e)=>a+owe(e),0),o={id:nid(),t:P[b>0?'n':'j']+'還款',a:Math.abs(b),p:b>0?'n':'j',s:'other',c:'還款',d:today()};s.ex.push(o);tell('ex',P[s.me]+'按了結清，'+$$(o.a));save();draw();toast('已結清',()=>s.ex.splice(s.ex.findIndex(x=>x.id==o.id),1))},
